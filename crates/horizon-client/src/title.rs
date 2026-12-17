@@ -142,6 +142,8 @@ pub enum Action {
 }
 pub struct Title {
     pub mode: Mode,
+    // iOS home navigation: 0 = home, 1 = play, 2 = more.
+    mobile_page: u8,
     /// Direct Connection's address, synchronized with `options.txt`'s `lastServer`.
     pub last_server: String,
     pub saves: PathBuf,
@@ -254,6 +256,7 @@ impl Title {
         let now = std::time::Instant::now();
         Self {
             mode,
+            mobile_page: 0,
             last_server: String::new(),
             saves,
             resources: resources.to_owned(),
@@ -715,6 +718,36 @@ impl Title {
             icon: None,
         };
         match &self.mode {
+            Mode::Main if cfg!(target_os = "ios") => {
+                let cx = (w / 2.0).floor();
+                let width = (w - 32.0).clamp(100.0, 200.0);
+                let x = cx - width / 2.0;
+                let y = (h / 2.0 - 20.0).max(36.0).min((h - 106.0).max(36.0));
+                let mut out = Vec::new();
+                let mut row = |offset, label: &str, id| out.push(b(x, y + offset, width, label, true, id));
+                match self.mobile_page {
+                    1 => {
+                        row(0.0, &lang::get_or("menu.singleplayer", "Singleplayer"), 1);
+                        row(25.0, &lang::get_or("menu.multiplayer", "Multiplayer"), 4);
+                        row(50.0, &lang::get_or("gui.friends.open", "Friends"), 5);
+                        row(75.0, &lang::get_or("gui.back", "Back"), 62);
+                    }
+                    2 => {
+                        row(0.0, &lang::get_or("options.language", "Language"), 6);
+                        row(25.0, &lang::get_or("options.accessibility", "Accessibility"), 7);
+                        row(50.0, &lang::get_or("menu.quit", "Quit Game"), 2);
+                        row(75.0, &lang::get_or("gui.back", "Back"), 62);
+                    }
+                    _ => {
+                        row(0.0, &lang::get_or("gui.play", "Play"), 60);
+                        let gap = 6.0;
+                        let half = (width - gap) / 2.0;
+                        out.push(b(x, y + 28.0, half, &lang::get_or("menu.options", "Options"), true, 3));
+                        out.push(b(x + half + gap, y + 28.0, half, "...", true, 61));
+                    }
+                }
+                out
+            }
             Mode::Main => {
                 let cx = (w / 2.0).floor();
                 let y = (h / 4.0).floor() + 48.0;
@@ -990,6 +1023,24 @@ impl Title {
             return rules.draw(batch, atlas, cursor);
         }
         match &self.mode {
+            Mode::Main if cfg!(target_os = "ios") => {
+                batch.fill(atlas, 0.0, 0.0, w, h, rgba(10, 12, 24, 105));
+                let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                let k = ui.w / w;
+                let y = (h / 2.0 - 20.0).max(36.0).min((h - 106.0).max(36.0));
+                let heading = match self.mobile_page {
+                    1 => lang::get_or("gui.play", "Play"),
+                    2 => lang::get_or("options.title", "More"),
+                    _ => "Horizon".to_owned(),
+                };
+                ui.text_centered(crate::ui_theme::Face::Medium, 17.0 * k, w * k / 2.0, (y - 31.0) * k, rgba(248, 247, 255, 255), &heading);
+                if self.mobile_page == 0 {
+                    ui.text_centered(crate::ui_theme::Face::Regular, 7.0 * k, w * k / 2.0, (y - 10.0) * k, rgba(213, 207, 240, 255), "Minecraft Java Edition for iOS");
+                }
+                ui.finish();
+                let version = format!("Horizon {} | iOS", horizon_core::VANILLA_VERSION);
+                batch.text(atlas, &version, 8.0, h - 12.0, u32::MAX, true);
+            }
             Mode::Main => {
                 // LogoRenderer: the logo's top 44 of 64 rows, then the edition
                 // banner's top 14 of 16 rows overlapping its bottom by 7.
@@ -1330,6 +1381,18 @@ impl Title {
                 && cursor.0 < b.x + b.w
                 && cursor.1 >= b.y
                 && cursor.1 < b.y + 20.0;
+            if cfg!(target_os = "ios") && matches!(&self.mode, Mode::Main | Mode::Select { .. }) {
+                let primary = b.id == 60 || b.id == 10 || b.id == 11;
+                let bg = if !b.enabled { rgba(27, 29, 42, 170) } else if primary && hover { rgba(125, 102, 235, 255) } else if primary { rgba(100, 79, 205, 245) } else if hover { rgba(65, 63, 94, 250) } else { rgba(29, 31, 48, 225) };
+                let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                let k = ui.w / w;
+                ui.rounded(b.x * k, b.y * k, b.w * k, 20.0 * k, 5.0 * k, bg);
+                ui.border(b.x * k, b.y * k, b.w * k, 20.0 * k, 5.0 * k, rgba(192, 181, 244, 45));
+                ui.finish();
+                let tw = HudBatch::text_width(atlas, &b.label);
+                batch.text(atlas, &b.label, b.x + (b.w - tw) / 2.0, b.y + 6.0, if b.enabled { u32::MAX } else { rgba(150, 150, 165, 255) }, false);
+                continue;
+            }
             let sprite = if !b.enabled {
                 "gui/sprites/widget/button_disabled"
             } else if hover {
@@ -1438,6 +1501,9 @@ impl Title {
     }
     fn click_action(&mut self, x: f32, y: f32, (w, h): (f32, f32), hit: Option<u8>) -> Action {
         match (&mut self.mode, hit) {
+            (Mode::Main, Some(60)) => { self.mobile_page = 1; Action::None }
+            (Mode::Main, Some(61)) => { self.mobile_page = 2; Action::None }
+            (Mode::Main, Some(62)) => { self.mobile_page = 0; Action::None }
             (Mode::Main, Some(1)) => {
                 self.enter_singleplayer();
                 Action::None
@@ -1873,6 +1939,10 @@ impl Title {
             return;
         }
         self.remember_direct_address();
+        if cfg!(target_os = "ios") && matches!(&self.mode, Mode::Main) && self.mobile_page != 0 {
+            self.mobile_page = 0;
+            return;
+        }
         if let Mode::Multiplayer(screen) = &mut self.mode
             && !screen.escape(&self.saves)
         {
