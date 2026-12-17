@@ -79,7 +79,7 @@ jobs:
           done
           codesign --force --sign - "$app"
           test -s "$app/horizon-client"
-          lipo -verify_arch arm64 "$app/horizon-client"
+          xcrun lipo "$app/horizon-client" -verify_arch arm64
           zip -qry Horizon.ipa Payload
           unzip -tq Horizon.ipa
           ls -l Horizon.ipa
