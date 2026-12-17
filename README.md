@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sparkkilyy/horizon-ios/releases/tag/ios-latest"><b>Download the IPA</b></a> ·
+  <a href="https://github.com/arsik01112014-alt/horizon-ios/releases/tag/ios-latest"><b>Download the IPA</b></a> ·
   <a href="docs/ios.md"><b>iOS notes</b></a> ·
   <a href="https://github.com/horizon-rust/horizon"><b>Upstream Horizon</b></a>
 </p>
@@ -43,8 +43,8 @@ itself, comes from upstream Horizon; credit for it goes to its authors.
 ## Install
 
 1. Download `Horizon.ipa` from the
-   [`ios-latest` release](https://github.com/Sparkkilyy/horizon-ios/releases/tag/ios-latest).
-   It is rebuilt automatically on every change. Feather and AltStore can also add the source
+   [`ios-latest` release](https://github.com/arsik01112014-alt/horizon-ios/releases/tag/ios-latest).
+   It is rebuilt after successful iOS workflow runs. The first release is available only after a successful build. Feather and AltStore can also add the source
    `feather-source.json` from the same release.
 2. Sign and install it with your sideloading app.
 3. Open Horizon once. It creates its folder in **Files › On My iPhone › Horizon** and tells you
@@ -162,7 +162,7 @@ them too (Rust uses Java's own float maths on each platform).
 ## Building
 
 The IPA is built by GitHub Actions on macOS ([`.github/workflows/ios.yml`](.github/workflows/ios.yml))
-for every push to the `ios` branch. No Mac is needed to work on the fork. See
+for every push to `main` or `ios`, or manually from [Actions → ios](https://github.com/arsik01112014-alt/horizon-ios/actions/workflows/ios.yml). No Mac is needed to work on the fork. See
 [docs/ios.md](docs/ios.md) for how the iOS code fits into Horizon. For the game itself, its
 documentation and contributing, see [upstream Horizon](https://github.com/horizon-rust/horizon)
 and [CONTRIBUTING.md](CONTRIBUTING.md).
