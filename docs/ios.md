@@ -6,9 +6,10 @@ player copies their own prepared resources into the app.
 
 ## Build and install
 
-- `.github/workflows/ios.yml` builds on every push to the `ios` branch (GitHub's macOS runner,
+- `.github/workflows/ios.yml` builds on pushes to `main` and `ios` (GitHub's macOS runner,
   the Xcode 26 SDK) and publishes `Horizon.ipa` and an AltStore-format source,
   `feather-source.json`, to the `ios-latest` prerelease.
+- On a newly created fork, enable GitHub Actions first. Open the [iOS workflow](https://github.com/arsik01112014-alt/horizon-ios/actions/workflows/ios.yml) to run it manually on `main` if necessary. A successful build publishes the IPA; the workflow checks the SDK, ARM64 executable and ZIP integrity before publishing.
 - Install with a signing app (Feather, Signulous, AltStore...). Install updates over the app
   without deleting it: iOS keeps its Documents (the resources and the saves) across updates
   with the same bundle ID (`com.sparkkilyy.horizon`) and certificate.
