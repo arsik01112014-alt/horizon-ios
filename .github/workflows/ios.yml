@@ -5,7 +5,7 @@ name: ios
 
 on:
   push:
-    branches: [ios]
+    branches: [main, ios]
   workflow_dispatch:
 
 permissions:
@@ -33,9 +33,15 @@ jobs:
         run: |
           ls -d /Applications/Xcode*.app
           xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          if [ -z "$xcode" ]; then
+            echo "::error::Xcode 26 is required for the current iOS 27 compatibility workaround."
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iPhoneOS SDK: $sdk"
+          case "$sdk" in 26.*|26) ;; *) echo "::error::Expected iPhoneOS SDK 26, got $sdk"; exit 1 ;; esac
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -72,7 +78,10 @@ jobs:
             sips -z "${spec#*:}" "${spec#*:}" "$icon" --out "$app/AppIcon${spec%:*}.png" >/dev/null
           done
           codesign --force --sign - "$app"
+          test -s "$app/horizon-client"
+          lipo -verify_arch arm64 "$app/horizon-client"
           zip -qry Horizon.ipa Payload
+          unzip -tq Horizon.ipa
           ls -l Horizon.ipa
 
       - name: Source for Feather
