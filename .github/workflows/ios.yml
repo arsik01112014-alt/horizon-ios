@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     # A release build (thin LTO, one codegen unit) takes the longest; the cache keeps later
     # ones shorter.
     timeout-minutes: 180
@@ -50,6 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ios
+          cache-on-failure: true
 
       - name: Touch control and account tests
         run: |
