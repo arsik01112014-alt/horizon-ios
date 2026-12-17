@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26
     # A release build (thin LTO, one codegen unit) takes the longest; the cache keeps later
     # ones shorter.
     timeout-minutes: 180
@@ -80,6 +80,7 @@ jobs:
           codesign --force --sign - "$app"
           test -s "$app/horizon-client"
           xcrun lipo "$app/horizon-client" -verify_arch arm64
+          codesign --verify --strict "$app"
           zip -qry Horizon.ipa Payload
           unzip -tq Horizon.ipa
           ls -l Horizon.ipa

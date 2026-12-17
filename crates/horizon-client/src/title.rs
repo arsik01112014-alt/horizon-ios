@@ -27,6 +27,14 @@ const LIST_BOTTOM: f32 = 60.0;
 const ROW_HEIGHT: f32 = 36.0;
 const ROW_WIDTH: f32 = 270.0;
 
+// Keep the complete play page within the safe central area even at large GUI scales.
+fn mobile_layout(w: f32, h: f32) -> (f32, f32, f32, f32) {
+    let width = (w * 0.39).clamp(100.0, 210.0).min((w - 24.0).max(1.0));
+    let step = 25.0;
+    let y = (h / 2.0 - 20.0).min(h - 4.0 * step - 28.0).max(34.0);
+    ((w - width) / 2.0, y, width, step)
+}
+
 fn edit_top(h: f32) -> f32 {
     ((h.ceil() - 234.0) / 2.0).floor()
 }
@@ -719,31 +727,38 @@ impl Title {
         };
         match &self.mode {
             Mode::Main if cfg!(target_os = "ios") => {
-                let cx = (w / 2.0).floor();
-                let width = (w - 32.0).clamp(100.0, 200.0);
-                let x = cx - width / 2.0;
-                let y = (h / 2.0 - 20.0).max(36.0).min((h - 106.0).max(36.0));
+                let (x, y, width, step) = mobile_layout(w, h);
                 let mut out = Vec::new();
-                let mut row = |offset, label: &str, id| out.push(b(x, y + offset, width, label, true, id));
+                let mut row = |index: f32, label: &str, id| {
+                    out.push(b(x, y + index * step, width, label, true, id));
+                };
                 match self.mobile_page {
                     1 => {
-                        row(0.0, &lang::get_or("menu.singleplayer", "Singleplayer"), 1);
-                        row(25.0, &lang::get_or("menu.multiplayer", "Multiplayer"), 4);
-                        row(50.0, &lang::get_or("gui.friends.open", "Friends"), 5);
-                        row(75.0, &lang::get_or("gui.back", "Back"), 62);
+                        if !self.recent_worlds().is_empty() {
+                            row(0.0, &lang::get_or("menu.returnToGame", "Continue last world"), 63);
+                            row(1.0, &lang::get_or("menu.singleplayer", "Singleplayer"), 1);
+                            row(2.0, &lang::get_or("menu.multiplayer", "Multiplayer"), 4);
+                            row(3.0, &lang::get_or("gui.friends.open", "Friends"), 5);
+                            row(4.0, &lang::get_or("gui.back", "Back"), 62);
+                        } else {
+                            row(0.0, &lang::get_or("menu.singleplayer", "Singleplayer"), 1);
+                            row(1.0, &lang::get_or("menu.multiplayer", "Multiplayer"), 4);
+                            row(2.0, &lang::get_or("gui.friends.open", "Friends"), 5);
+                            row(3.0, &lang::get_or("gui.back", "Back"), 62);
+                        }
                     }
                     2 => {
                         row(0.0, &lang::get_or("options.language", "Language"), 6);
-                        row(25.0, &lang::get_or("options.accessibility", "Accessibility"), 7);
-                        row(50.0, &lang::get_or("menu.quit", "Quit Game"), 2);
-                        row(75.0, &lang::get_or("gui.back", "Back"), 62);
+                        row(1.0, &lang::get_or("options.accessibility", "Accessibility"), 7);
+                        row(2.0, &lang::get_or("menu.quit", "Quit Game"), 2);
+                        row(3.0, &lang::get_or("gui.back", "Back"), 62);
                     }
                     _ => {
                         row(0.0, &lang::get_or("gui.play", "Play"), 60);
                         let gap = 6.0;
                         let half = (width - gap) / 2.0;
-                        out.push(b(x, y + 28.0, half, &lang::get_or("menu.options", "Options"), true, 3));
-                        out.push(b(x + half + gap, y + 28.0, half, "...", true, 61));
+                        out.push(b(x, y + step, half, &lang::get_or("menu.options", "Options"), true, 3));
+                        out.push(b(x + half + gap, y + step, half, "...", true, 61));
                     }
                 }
                 out
@@ -1024,10 +1039,15 @@ impl Title {
         }
         match &self.mode {
             Mode::Main if cfg!(target_os = "ios") => {
-                batch.fill(atlas, 0.0, 0.0, w, h, rgba(10, 12, 24, 105));
+                // A subtle layered scrim retains the live Minecraft panorama.
+                batch.fill(atlas, 0.0, 0.0, w, h, rgba(10, 12, 24, 95));
+                for i in 0..12 {
+                    let alpha = (i * 8) as u8;
+                    batch.fill(atlas, 0.0, h * (0.50 + i as f32 / 24.0), w, h / 24.0 + 1.0, rgba(12, 10, 28, alpha));
+                }
+                let (_, y, _, _) = mobile_layout(w, h);
                 let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
                 let k = ui.w / w;
-                let y = (h / 2.0 - 20.0).max(36.0).min((h - 106.0).max(36.0));
                 let heading = match self.mobile_page {
                     1 => lang::get_or("gui.play", "Play"),
                     2 => lang::get_or("options.title", "More"),
@@ -1036,10 +1056,14 @@ impl Title {
                 ui.text_centered(crate::ui_theme::Face::Medium, 17.0 * k, w * k / 2.0, (y - 31.0) * k, rgba(248, 247, 255, 255), &heading);
                 if self.mobile_page == 0 {
                     ui.text_centered(crate::ui_theme::Face::Regular, 7.0 * k, w * k / 2.0, (y - 10.0) * k, rgba(213, 207, 240, 255), "Minecraft Java Edition for iOS");
+                    ui.rounded((w / 2.0 - 12.0) * k, (y - 35.0) * k, 24.0 * k, 2.0 * k, k, rgba(157, 137, 255, 255));
                 }
                 ui.finish();
                 let version = format!("Horizon {} | iOS", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 8.0, h - 12.0, u32::MAX, true);
+                let notice = "Independent client";
+                let tw = HudBatch::text_width(atlas, notice);
+                batch.text(atlas, notice, w - tw - 8.0, h - 12.0, rgba(195, 190, 211, 255), false);
             }
             Mode::Main => {
                 // LogoRenderer: the logo's top 44 of 64 rows, then the edition
@@ -1098,6 +1122,9 @@ impl Title {
             }
             Mode::Select { worlds, selected } => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
+                if cfg!(target_os = "ios") {
+                    batch.fill(atlas, 0.0, 0.0, w, h, rgba(15, 13, 30, 180));
+                }
                 centered(
                     atlas,
                     batch,
@@ -1156,7 +1183,14 @@ impl Title {
                         crate::widgets::target_as(rect, crate::widgets::Kind::Row);
                     }
                     // extractSelection: white once the list has focus.
-                    if *selected == Some(i) {
+                    if cfg!(target_os = "ios") {
+                        let chosen = *selected == Some(i);
+                        let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                        let k = ui.w / w;
+                        ui.rounded((x - 2.0) * k, (y - 2.0) * k, ROW_WIDTH * k, (ROW_HEIGHT - 2.0) * k, 5.0 * k, if chosen { rgba(72, 53, 121, 245) } else { rgba(29, 29, 45, 225) });
+                        ui.border((x - 2.0) * k, (y - 2.0) * k, ROW_WIDTH * k, (ROW_HEIGHT - 2.0) * k, 5.0 * k, if chosen { rgba(161, 139, 255, 255) } else { rgba(128, 115, 177, 52) });
+                        ui.finish();
+                    } else if *selected == Some(i) {
                         batch.fill(atlas, x - 2.0, y - 2.0, ROW_WIDTH, ROW_HEIGHT, u32::MAX);
                         batch.fill(
                             atlas,
@@ -1382,7 +1416,7 @@ impl Title {
                 && cursor.1 >= b.y
                 && cursor.1 < b.y + 20.0;
             if cfg!(target_os = "ios") && matches!(&self.mode, Mode::Main | Mode::Select { .. }) {
-                let primary = b.id == 60 || b.id == 10 || b.id == 11;
+                let primary = matches!(b.id, 60 | 63 | 10 | 11);
                 let bg = if !b.enabled { rgba(27, 29, 42, 170) } else if primary && hover { rgba(125, 102, 235, 255) } else if primary { rgba(100, 79, 205, 245) } else if hover { rgba(65, 63, 94, 250) } else { rgba(29, 31, 48, 225) };
                 let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
                 let k = ui.w / w;
@@ -1504,6 +1538,16 @@ impl Title {
             (Mode::Main, Some(60)) => { self.mobile_page = 1; Action::None }
             (Mode::Main, Some(61)) => { self.mobile_page = 2; Action::None }
             (Mode::Main, Some(62)) => { self.mobile_page = 0; Action::None }
+            (Mode::Main, Some(63)) => {
+                // Use the ordinary world-opening flow, including backup checks.
+                let world = self.recent_worlds().into_iter().next();
+                if let Some(world) = world {
+                    self.play(world)
+                } else {
+                    self.enter_singleplayer();
+                    Action::None
+                }
+            }
             (Mode::Main, Some(1)) => {
                 self.enter_singleplayer();
                 Action::None
